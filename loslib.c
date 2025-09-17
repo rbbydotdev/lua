@@ -16,6 +16,12 @@
 #include <string.h>
 #include <time.h>
 
+#if defined(LUA_USE_POSIX) || defined(LUA_USE_LINUX) || defined(LUA_USE_MACOSX)
+#include <unistd.h>
+#elif defined(LUA_USE_WINDOWS)
+#include <windows.h>
+#endif
+
 #include "lua.h"
 
 #include "lauxlib.h"
@@ -393,6 +399,34 @@ static int os_setlocale (lua_State *L) {
 }
 
 
+static int os_sleep (lua_State *L) {
+  lua_Number seconds = luaL_checknumber(L, 1);
+  luaL_argcheck(L, seconds >= 0, 1, "sleep time must be non-negative");
+  
+#if defined(LUA_USE_POSIX) || defined(LUA_USE_LINUX) || defined(LUA_USE_MACOSX)
+  /* Unix/Linux/macOS: use usleep for sub-second precision */
+  if (seconds < 1.0) {
+    usleep((useconds_t)(seconds * 1000000));
+  } else {
+    unsigned int whole_seconds = (unsigned int)seconds;
+    lua_Number fractional = seconds - whole_seconds;
+    sleep(whole_seconds);
+    if (fractional > 0) {
+      usleep((useconds_t)(fractional * 1000000));
+    }
+  }
+#elif defined(LUA_USE_WINDOWS)
+  /* Windows: use Sleep (milliseconds) */
+  Sleep((DWORD)(seconds * 1000));
+#else
+  /* Fallback: use basic sleep for whole seconds only */
+  sleep((unsigned int)seconds);
+#endif
+  
+  return 0;
+}
+
+
 static int os_exit (lua_State *L) {
   int status;
   if (lua_isboolean(L, 1))
@@ -416,6 +450,7 @@ static const luaL_Reg syslib[] = {
   {"remove",    os_remove},
   {"rename",    os_rename},
   {"setlocale", os_setlocale},
+  {"sleep",     os_sleep},
   {"time",      os_time},
   {"tmpname",   os_tmpname},
   {NULL, NULL}

@@ -15,6 +15,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(LUA_USE_POSIX) || defined(LUA_USE_LINUX) || defined(LUA_USE_MACOSX)
+#include <unistd.h>
+#elif defined(LUA_USE_WINDOWS)
+#include <windows.h>
+#endif
+
 #include "lua.h"
 
 #include "lauxlib.h"
@@ -512,6 +518,34 @@ static int luaB_tostring (lua_State *L) {
 }
 
 
+static int luaB_sleep (lua_State *L) {
+  lua_Number seconds = luaL_checknumber(L, 1);
+  luaL_argcheck(L, seconds >= 0, 1, "sleep time must be non-negative");
+  
+#if defined(LUA_USE_POSIX) || defined(LUA_USE_LINUX) || defined(LUA_USE_MACOSX)
+  /* Unix/Linux/macOS: use usleep for sub-second precision */
+  if (seconds < 1.0) {
+    usleep((useconds_t)(seconds * 1000000));
+  } else {
+    unsigned int whole_seconds = (unsigned int)seconds;
+    lua_Number fractional = seconds - whole_seconds;
+    sleep(whole_seconds);
+    if (fractional > 0) {
+      usleep((useconds_t)(fractional * 1000000));
+    }
+  }
+#elif defined(LUA_USE_WINDOWS)
+  /* Windows: use Sleep (milliseconds) */
+  Sleep((DWORD)(seconds * 1000));
+#else
+  /* Fallback: use basic sleep for whole seconds only */
+  sleep((unsigned int)seconds);
+#endif
+  
+  return 0;
+}
+
+
 static const luaL_Reg base_funcs[] = {
   {"assert", luaB_assert},
   {"collectgarbage", luaB_collectgarbage},
@@ -532,6 +566,7 @@ static const luaL_Reg base_funcs[] = {
   {"rawset", luaB_rawset},
   {"select", luaB_select},
   {"setmetatable", luaB_setmetatable},
+  {"sleep", luaB_sleep},
   {"tonumber", luaB_tonumber},
   {"tostring", luaB_tostring},
   {"type", luaB_type},

@@ -987,6 +987,36 @@ assert(t1.day == 31 and t1.month == 12 and t1.year == 2004 and
        t1.hour == 23 and t1.min == 59 and t1.sec == 58 and
        t1.yday == 366)
 
+
+-- test os.sleep and sleep functions
+do
+  -- test basic sleep functionality using wall time
+  local start = os.time()
+  sleep(1)
+  local elapsed = os.time() - start
+  assert(elapsed >= 1, "sleep(1) should sleep for at least 1 second")
+  
+  -- test os.sleep functionality
+  start = os.time()
+  os.sleep(1)
+  elapsed = os.time() - start
+  assert(elapsed >= 1, "os.sleep(1) should sleep for at least 1 second")
+  
+  -- test error handling for negative values
+  checkerr("sleep time must be non-negative", sleep, -1)
+  checkerr("sleep time must be non-negative", os.sleep, -0.5)
+  
+  -- test zero sleep (should not error)
+  sleep(0)
+  os.sleep(0)
+  
+  -- test fractional seconds
+  start = os.time()
+  sleep(1.2)
+  elapsed = os.time() - start
+  assert(elapsed >= 1, "sleep(1.2) should sleep for at least 1 second")
+end
+
 io.output(io.stdout)
 local t = os.date('%d %m %Y %H %M %S')
 local d, m, a, h, min, s = string.match(t,
